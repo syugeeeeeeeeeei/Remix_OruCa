@@ -1,11 +1,14 @@
 import type { JwtPayload } from 'jsonwebtoken';
 
-export type TWsProcessType = "ack" | "log/fetch" | "log/write" | "user/auth" | "user/update_name" | "user/fetchToken" | "user/delete";
+export type TWsProcessType = "log/fetch";
+
+export type TWsPayLoadMsg = "初期データ" | "在室データ(ブロードキャスト)" ;
 
 export type TWsPayLoad = {
 	result: boolean;
 	content: Record<string, any>[];
-	message: string;
+	message: TWsPayLoadMsg;
+	timestamp: number; // タイムスタンプをオプションとして追加
 };
 
 export type TWsMessage = {

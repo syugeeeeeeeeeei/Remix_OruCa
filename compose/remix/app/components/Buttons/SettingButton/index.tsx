@@ -14,10 +14,12 @@ export const SettingButton: React.FC<SettingButtonProps> = ({ address }) => {
 			aria-label="Open Settings Page"
 			icon={<LuSettings />}
 			size={["md", null, "lg"]}
-			isRound
-			colorScheme="purple"
+			bg={"rgb(30, 14, 81)"}
+			color="white"
 			variant="solid"
 			shadow="md"
+			rounded={"lg"}
+			style={{ padding: "0" }}
 			transition="transform 0.6s ease-in-out"
 			_hover={{
 				transform: 'rotate(180deg)',

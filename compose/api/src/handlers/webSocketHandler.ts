@@ -23,12 +23,13 @@ const log = (
 	details?: any
 ) => {
 	const timestamp = new Date().toISOString();
-	
-	// ★★★ パディング処理を追加 ★★★
-	const levelStr = `[${level}]`.padEnd(8); // [DEBUG] (7文字) より少し長い8文字に固定
-	const eventTypeStr = `[${eventType}]`.padEnd(13); // [DISCONNECT] (12文字) より少し長い13文字に固定
 
-	const clientIdStr = clientId !== null ? `[Client #${String(clientId).padStart(3, '0')}]` : '[SYSTEM]'.padEnd(13);
+
+
+	// ★★★ パディング処理を追加 ★★★
+	const levelStr = `[${level.padEnd(5, "-")}]`; // DEBUG (5文字) に合わせる
+	const eventTypeStr = `[${eventType.padEnd(10, "-")}]`; // DISCONNECT (10文字) に合わせる
+	const clientIdStr = clientId !== null ? `[Client #${clientId.toString().padStart(3, '0')}]` : `[${"SYSTEM".padEnd(12, "-")}]`;
 	const logMessage = `${timestamp} ${levelStr}${eventTypeStr}${clientIdStr} ${message}`;
 
 	if (details) {
@@ -64,7 +65,12 @@ export const broadcastData = async () => {
 		const logs = await fetchLogs();
 		const message: TWsMessage = {
 			type: "log/fetch",
-			payload: { result: true, content: logs, message: "在室データ(ブロードキャスト)" }
+			payload: {
+				result: true,
+				content: logs,
+				message: "在室データ(ブロードキャスト)",
+				timestamp: Date.now() // ★★★ タイムスタンプを追加 ★★★
+			}
 		};
 
 		if (clients.size === 0) {
@@ -98,7 +104,12 @@ export const onOpen = async (evt: Event, ws: WSContext<WebSocket>) => {
 		const initialLogs = await fetchLogs();
 		const message: TWsMessage = {
 			type: "log/fetch",
-			payload: { result: true, content: initialLogs, message: "初期データ" }
+			payload: { 
+				result: true, 
+				content: initialLogs, 
+				message: "初期データ", 
+				timestamp: Date.now() 
+			}
 		};
 		log('DEBUG', 'OUTGOING', customWs.clientId, `メッセージを送信: ${message.type}`);
 		sendWsMessage(customWs, message);
@@ -124,7 +135,7 @@ export const onMessage = async (evt: MessageEvent, ws: CustomWSContext) => {
 		log('ERROR', 'INCOMING', ws.clientId, '無効な形式のWebSocketメッセージを受信しました。', validationResult.error.flatten());
 		return;
 	}
-	
+
 	log('INFO', 'INCOMING', ws.clientId, `メッセージタイプ '${validationResult.data.type}' の処理を実行します。`);
 	// 現在はクライアントからのメッセージに対する具体的な処理はないため、ログ出力のみ
 };

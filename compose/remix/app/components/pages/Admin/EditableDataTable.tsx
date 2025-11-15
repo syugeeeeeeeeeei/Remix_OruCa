@@ -1,24 +1,20 @@
 import {
-	Table,
-	TableContainer,
-	Tbody,
+	TableCellProps,
 	Td,
-	Th,
-	Thead,
 	Tr,
+	useToast
 } from "@chakra-ui/react";
-import { Form } from "@remix-run/react";
+import { useFetcher } from "@remix-run/react";
 import type { Log, User } from '@ShardTypes/PrismaClient';
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Badge } from "~/components/Badge";
+import { GenericDataTable } from "~/components/GenericDataTable";
 import { DeleteDialog } from "./DeleteDialog";
 import { NameInput } from "./NameInput";
 
-// サーバーサイドの元の型
-type LogWithUser = Log & { user: User | null };
-// クライアントサイドで受け取る際の型 (updated_atがstringになり、userがnullになる可能性がある)
-type ClientLogWithUser = Omit<LogWithUser, 'updated_at' | 'user'> & {
+
+type ClientLogWithUser = Omit<Log & { user: User | null }, 'updated_at' | 'user'> & {
 	updated_at: string;
-	// ★★★ userプロパティがnullになる可能性を型定義に反映 ★★★
 	user: (Omit<User, 'updated_at'> & { updated_at?: string }) | null;
 };
 
@@ -26,56 +22,83 @@ interface EditableDataTableProps {
 	data: ClientLogWithUser[];
 }
 
-export function EditableDataTable({ data }: EditableDataTableProps) {
-	const [editingRow, setEditingRow] = useState<string | null>(null);
+// 1行ごとの状態とロジックを管理する内部コンポーネント
+function EditableRow({ item }: { item: ClientLogWithUser }) {
+	const [isEditing, setIsEditing] = useState(false);
+	const fetcher = useFetcher<{ ok: boolean; message: string }>();
+	const toast = useToast();
+	const isSubmitting = fetcher.state === "submitting";
 
-	const thStyles = {
-		color: "gray.100",
-		bg: "rgb(43, 37, 108)",
-		textAlign: "center" as const,
-		p: 3,
-	};
+	useEffect(() => {
+		if (fetcher.data) {
+			toast({
+				title: fetcher.data.message,
+				status: fetcher.data.ok ? "success" : "error",
+				duration: 3000,
+				isClosable: true,
+			});
+			if (fetcher.data.ok) {
+				setIsEditing(false);
+			}
+		}
+	}, [fetcher.data, toast]);
 
-	const tdStyles = {
+	// セルの共通スタイル (レスポンシブ対応)
+	const tdStyles: TableCellProps = {
 		textAlign: "center" as const,
+		fontSize: ["2xs", "md", "lg", "xl"],
+		fontWeight: "bold",
 		py: 2,
 	};
 
 	return (
-		<TableContainer borderWidth="2px" rounded="md" shadow="md" mt={8}>
-			<Table variant="simple">
-				<Thead>
-					<Tr>
-						<Th {...thStyles}>学籍番号</Th>
-						<Th {...thStyles}>氏名 (編集可)</Th>
-						<Th {...thStyles}>操作</Th>
-					</Tr>
-				</Thead>
-				<Tbody>
-					{data.map((item) => (
-						<Tr key={item.student_ID}>
-							<Td {...tdStyles}>{item.student_ID}</Td>
-							<Td {...tdStyles}>
-								<Form method="post">
-									<input type="hidden" name="student_ID" value={item.student_ID} />
-									<NameInput
-										initialName={item.user?.student_Name || ""}
-										isEditing={editingRow === item.student_ID}
-										onEdit={() => setEditingRow(item.student_ID)}
-										onCancel={() => setEditingRow(null)}
-									/>
-								</Form>
-							</Td>
-							<Td {...tdStyles}>
-								<DeleteDialog
-									student_ID={item.student_ID}
-									student_Name={item.user?.student_Name || '未登録'}
-								/>
-							</Td>
-						</Tr>
-					))}
-				</Tbody>
-			</Table>
-		</TableContainer>
+		<Tr>
+			<Td {...tdStyles}>{item.student_ID}</Td>
+			<Td {...tdStyles}>
+				<fetcher.Form method="post">
+					<input type="hidden" name="student_ID" value={item.student_ID} />
+					<NameInput
+						initialName={item.user?.student_Name || ""}
+						isEditing={isEditing}
+						isSubmitting={isSubmitting}
+						onEdit={() => setIsEditing(true)}
+						onCancel={() => setIsEditing(false)}
+					/>
+				</fetcher.Form>
+			</Td>
+			<Td {...tdStyles}>
+				<Badge isTrue={item.isInRoom} text={{ true: '在室', false: '不在' }} />
+			</Td>
+			<Td {...tdStyles}>
+				<DeleteDialog
+					student_ID={item.student_ID}
+					student_Name={item.user?.student_Name || '未登録'}
+				/>
+			</Td>
+		</Tr>
+	);
+}
+
+export function EditableDataTable({ data }: EditableDataTableProps) {
+	// テーブルの列定義
+	const columns = [
+		{ header: "学籍番号", key: "student_id" },
+		{ header: "氏名 (編集可)", key: "student_name" },
+		{ header: "状態", key: "status" },
+		{ header: "操作", key: "actions" },
+	];
+
+	// 1行をどのように描画するかの関数
+	const renderRow = (item: ClientLogWithUser) => (
+		<EditableRow key={item.student_ID} item={item} />
+	);
+
+	return (
+		<GenericDataTable
+			columns={columns}
+			data={data}
+			renderRow={renderRow}
+			containerProps={{ w: "100%", mt: 8 }} // コンテナに渡す固有のスタイル
+		/>
 	);
 }

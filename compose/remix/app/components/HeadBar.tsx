@@ -10,7 +10,7 @@ type THeadBar = {
 
 export const HeadBar: React.FC<THeadBar> = ({ otherElements, children }) => {
 	return (
-		<Grid h={"100vh"} templateRows={"auto 1fr"} gap={0} color={"#1E0E51"}>
+		<Grid w={"100vw"} h={"100vh"} templateRows={"auto 1fr"} gap={0} color={"#1E0E51"}>
 			<GridItem>
 				<HStack
 					w={"100%"}
@@ -24,7 +24,7 @@ export const HeadBar: React.FC<THeadBar> = ({ otherElements, children }) => {
 						<VStack gap={0} align="start" cursor={"pointer"}>
 							<HStack w={"100%"} gap={2}>
 								<Icon as={FaAnchor} boxSize={[6, null, 8]} />
-								<Heading size={["lg", null, "2xl"]}>OruCa</Heading>
+								<Heading size={["lg", null, "xl"]}>OruCa</Heading>
 							</HStack>
 							<Text fontFamily={"monospace"} fontSize={["xs", null, "md"]} fontWeight={"semibold"}>
 								FeliCa 在室管理システム

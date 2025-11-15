@@ -1,12 +1,10 @@
-import { Box, Button, Heading, Text, VStack, useToast } from "@chakra-ui/react";
+import { Box, Button, Heading, Text, VStack } from "@chakra-ui/react";
 import {
-	json,
 	redirect,
 	type ActionFunctionArgs,
 	type LoaderFunctionArgs,
 } from "@remix-run/node";
 import { Form, useLoaderData } from "@remix-run/react";
-import { useEffect } from "react";
 import { z } from "zod";
 import { HomeButton } from "~/components/Buttons/HomeButton";
 import { ReturnButton } from "~/components/Buttons/ReturnButton";
@@ -15,7 +13,7 @@ import { EditableDataTable } from "~/components/pages/Admin/EditableDataTable";
 import { getApiClient } from "~/lib/api.server";
 import { commitSession, destroySession, getSession, requireAuth } from "~/lib/auth.server";
 
-// Zodスキーマ定義 (変更なし)
+// Zodスキーマ定義
 const updateNameSchema = z.object({
 	intent: z.literal("updateName"),
 	student_ID: z.string().min(1),
@@ -34,22 +32,16 @@ const actionSchema = z.discriminatedUnion("intent", [
 	logoutSchema,
 ]);
 
+// loaderは変更なし
 export async function loader({ request }: LoaderFunctionArgs) {
 	const token = await requireAuth(request);
 	const session = await getSession(request.headers.get("Cookie"));
 	const api = getApiClient(token);
-
-	// ★★★ セッションからフラッシュメッセージを取得 ★★★
 	const successMessage = session.get("success") || null;
-
 	try {
 		const { users } = await api.getUsers();
-
-		// ★★★ メッセージとユーザーデータを返し、セッションをコミットしてフラッシュをクリア ★★★
-		return json({ users, successMessage }, {
-			headers: {
-				"Set-Cookie": await commitSession(session),
-			}
+		return Response.json({ users, successMessage }, {
+			headers: { "Set-Cookie": await commitSession(session) }
 		});
 	} catch (error) {
 		if (error instanceof Response && (error.status === 401 || error.status === 403)) {
@@ -61,59 +53,54 @@ export async function loader({ request }: LoaderFunctionArgs) {
 	}
 }
 
-// Action関数 (変更なし)
+// ★★★ actionを修正 ★★★
 export async function action({ request }: ActionFunctionArgs) {
 	const token = await requireAuth(request);
 	const api = getApiClient(token);
 	const formData = await request.formData();
 	const fields = Object.fromEntries(formData.entries());
 	const validationResult = actionSchema.safeParse(fields);
+
 	if (!validationResult.success) {
-		return Response.json({ error: "無効なリクエストです。", details: validationResult.error.flatten() }, { status: 400 });
+		return Response.json({ ok: false, message: "無効なリクエストです。", errors: validationResult.error.flatten() }, { status: 400 });
 	}
+
 	const { intent } = validationResult.data;
+
 	try {
+		// ログアウト処理はページ遷移を伴うため、redirectのまま
 		if (intent === "logout") {
 			const session = await getSession(request.headers.get("Cookie"));
 			return redirect("/admin", {
 				headers: { "Set-Cookie": await destroySession(session) },
 			});
 		}
+
+		// ユーザー名更新処理
 		if (intent === "updateName") {
 			const { student_ID, student_Name } = validationResult.data;
 			await api.updateUserName(student_ID, student_Name);
-		} else if (intent === "deleteUser") {
+			// ★★★ 結果をJSONで返す ★★★
+			return Response.json({ ok: true, message: "ユーザー名を更新しました" });
+		}
+		// ユーザー削除処理 (ページが再読み込みされるのでこのままでもOK)
+		else if (intent === "deleteUser") {
 			const { student_ID } = validationResult.data;
 			await api.deleteUser(student_ID);
+			return Response.json({ ok: true, message: "ユーザーを削除しました" });
 		}
-		return Response.json({ success: true });
+
+		return Response.json({ ok: false, message: "不明な操作です" }, { status: 400 });
+
 	} catch (error) {
-		if (error instanceof Response) {
-			const errorData = await error.json().catch(() => ({ message: "An unexpected error occurred" }));
-			return Response.json({ error: errorData.message }, { status: error.status });
-		}
-		console.error("Action Error:", error);
-		return Response.json({ error: "サーバーエラーが発生しました" }, { status: 500 });
+		const message = error instanceof Error ? error.message : "サーバーエラーが発生しました";
+		return Response.json({ ok: false, message: `更新に失敗しました: ${message}` }, { status: 500 });
 	}
 }
 
+// コンポーネント部分は変更なし
 export default function SettingsPage() {
-	const { users, successMessage } = useLoaderData<typeof loader>();
-	const toast = useToast();
-
-	// ★★★ loaderから渡されたメッセージを元にトーストを表示 ★★★
-	useEffect(() => {
-		if (successMessage) {
-			toast({
-				title: successMessage,
-				status: "success",
-				duration: 2000,
-				isClosable: true,
-				position: "top",
-			});
-		}
-	}, [successMessage, toast]);
-
+	const { users } = useLoaderData<typeof loader>();
 	return (
 		<HeadBar
 			otherElements={[
@@ -126,9 +113,9 @@ export default function SettingsPage() {
 				</Form>,
 			]}
 		>
-			<Box w="100%" h="100%" px="5%" py={["10%", null, "5%"]}>
-				<VStack align="start" spacing={4}>
-					<Heading size="2xl">管理者用ページ</Heading>
+			<Box w="100%" h="100%" px="5%" py={["6%", null, "3%"]}>
+				<VStack align="start" spacing={2}>
+					<Heading size="lg">管理者用ページ</Heading>
 					<Text>ユーザー情報の編集や削除ができます。</Text>
 					<EditableDataTable data={users || []} />
 				</VStack>

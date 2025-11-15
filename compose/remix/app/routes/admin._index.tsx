@@ -78,7 +78,7 @@ export default function LoginPage() {
 	return (
 		<HeadBar otherElements={[<HomeButton address="/" />]}>
 			<Box w="100%" h="100%" display="flex" alignItems="center" justifyContent="center">
-				<Card p={[4, null, 10]} borderWidth={1} shadow="md" w="fit-content">
+				<Card p={[4, null, 10]} borderWidth={1} shadow="md" w="100%" maxW="450px">
 					{/* ★★★ 標準のFormコンポーネントを使用 ★★★ */}
 					<Form method="post">
 						<VStack spacing={6}>

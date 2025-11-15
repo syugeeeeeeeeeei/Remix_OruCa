@@ -14,11 +14,12 @@ export const HomeButton: React.FC<HomeButtonProps> = ({ address }) => {
 			aria-label="Return to Main Page"
 			icon={<AiOutlineHome />}
 			size={["md", null, "lg"]}
-			isRound
-			backgroundColor="rgb(30, 14, 81)"
+			bg={"rgb(30, 14, 81)"}
 			color="white"
 			variant="solid"
 			shadow="md"
+			rounded={"lg"}
+			style={{ padding: "0" }}
 			transition="transform 0.6s ease-in-out"
 			_hover={{
 				transform: 'rotate(360deg)',

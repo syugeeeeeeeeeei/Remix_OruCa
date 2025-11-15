@@ -19,15 +19,16 @@ export const Badge: React.FC<BadgeProps> = ({ isTrue, text }) => {
 			borderColor={`${colorScheme}.500`}
 			backgroundColor={`${colorScheme}.100`}
 			color={`${colorScheme}.700`}
-			px={2}
-			py={1}
+			px={3}
+			py={2}
 			borderRadius="md"
 			fontWeight="bold"
 			spacing={2}
 			display="inline-flex"
 			alignItems="center"
+			fontSize={["xs", null, "lg"]}
 		>
-			<Box w="8px" h="8px" borderRadius="full" bg={`${colorScheme}.500`} />
+			<Box w={["6px", "8px", "10px"]} h={["6px", "8px", "10px"]} borderRadius="full" bg={`${colorScheme}.500`} />
 			<Text>{message}</Text>
 		</HStack>
 	);

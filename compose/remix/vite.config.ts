@@ -25,9 +25,18 @@ export default defineConfig({
       },
     },
     watch: {
-      usePolling: true,
-      interval: 1000
+      // 不要なファイルを監視対象から除外
+      ignored: [
+        '**/node_modules/**',
+        '**/dist/**',
+        '**/.git/**',
+        '**/vendor/**'
+      ],
+      usePolling: true,     // ポーリングを有効化
+      interval: 3000,       // ポーリング間隔
+      binaryInterval: 10000 // バイナリファイルのポーリング間隔
     }
+
   },
   
   plugins: [

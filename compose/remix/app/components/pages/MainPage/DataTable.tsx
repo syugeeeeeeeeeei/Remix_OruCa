@@ -1,27 +1,21 @@
 import {
-	Table,
-	TableContainer,
-	Tbody,
+	TableCellProps,
 	Td,
-	Th,
-	Thead,
 	Tr
 } from "@chakra-ui/react";
 import type { Log, User } from '@ShardTypes/PrismaClient';
 import { format } from 'date-fns';
-import { useEffect, useState } from "react";
+import { useEffect, useState } from "react"; // ★★★ useRefを再度インポート ★★★
 import { Badge } from "~/components/Badge";
+import { GenericDataTable } from "~/components/GenericDataTable";
 import { useWebSocketContext } from "~/contexts/WebSocketProvider";
 
-// サーバーサイドの元の型
-export type LogWithUser = Log & { user: User | null };
-// クライアントサイドで受け取る際の型
+// 型定義
+type LogWithUser = Log & { user: User | null };
 type ClientLogWithUser = Omit<LogWithUser, 'updated_at' | 'user'> & {
 	updated_at: string;
-	// ★★★ userプロパティがnullになる可能性を型定義に反映 ★★★
 	user: (Omit<User, 'updated_at'> & { updated_at?: string }) | null;
 };
-
 interface DataTableProps {
 	initialData: ClientLogWithUser[];
 }
@@ -30,56 +24,55 @@ export function DataTable({ initialData }: DataTableProps) {
 	const [logs, setLogs] = useState<ClientLogWithUser[]>(initialData);
 	const { lastJsonMessage } = useWebSocketContext();
 
+	// ★★★ 音声再生ロジックを削除し、データ更新のみに責務を絞る ★★★
 	useEffect(() => {
 		if (lastJsonMessage && lastJsonMessage.type === "log/fetch") {
-			setLogs(lastJsonMessage.payload.content);
-			playBeep(1200, 0.1, 0.2).catch(err => console.warn(err.message));
+			// ★★★ 型アサーションを追加 ★★★
+			setLogs(lastJsonMessage.payload.content as ClientLogWithUser[]);
 		}
 	}, [lastJsonMessage]);
 
-	const thStyles = {
-		color: "gray.100",
-		bg: "rgb(43, 37, 108)",
-		textAlign: "center" as const,
-		p: 3,
-	};
+	// テーブルの列定義
+	const columns = [
+		{ header: "学籍番号", key: "student_id" },
+		{ header: "氏名", key: "student_name" },
+		{ header: "状態", key: "status" },
+		{ header: "最終更新", key: "updated_at" },
+	];
 
-	const tdStyles = {
-		textAlign: "center" as const,
-		py: 2,
+	// 1行をどのように描画するかの関数
+	const renderRow = (item: ClientLogWithUser) => {
+		// セルの共通スタイル (レスポンシブ対応)
+		const tdStyles: TableCellProps = {
+			textAlign: "center" as const,
+			fontSize: ["2xs", "md", "lg", "xl"],
+			fontWeight: "bold",
+			py: 2,
+		};
+		return (
+			<Tr key={item.student_ID}>
+				<Td {...tdStyles}>{item.student_ID}</Td>
+				<Td {...tdStyles}>
+					{item.user ? item.user.student_Name || "（未登録）" : "（ユーザー情報なし）"}
+				</Td>
+				<Td {...tdStyles} textAlign="center">
+					<Badge isTrue={item.isInRoom} text={{ true: '在室', false: '不在' }} />
+				</Td>
+				<Td {...tdStyles}>{format(new Date(item.updated_at), "HH:mm:ss")}</Td>
+			</Tr>
+		)
 	};
 
 	return (
-		<TableContainer borderWidth="2px" rounded="md" shadow="md">
-			<Table variant="simple">
-				<Thead>
-					<Tr>
-						<Th {...thStyles}>学籍番号</Th>
-						<Th {...thStyles}>氏名</Th>
-						<Th {...thStyles}>状態</Th>
-						<Th {...thStyles}>最終更新</Th>
-					</Tr>
-				</Thead>
-				<Tbody>
-					{logs.map((item) => (
-						<Tr key={item.student_ID}>
-							<Td {...tdStyles}>{item.student_ID}</Td>
-							<Td {...tdStyles}>
-								{/* ★★★ userがnullの場合を考慮 ★★★ */}
-								{item.user ? item.user.student_Name || "（未登録）" : "（ユーザー情報なし）"}
-							</Td>
-							<Td {...tdStyles} textAlign="center">
-								<Badge isTrue={item.isInRoom} text={{ true: '在室', false: '不在' }} />
-							</Td>
-							<Td {...tdStyles}>{format(new Date(item.updated_at), "HH:mm")}</Td>
-						</Tr>
-					))}
-				</Tbody>
-			</Table>
-		</TableContainer>
+		<GenericDataTable
+			columns={columns}
+			data={logs}
+			renderRow={renderRow}
+		/>
 	);
 }
 
+// 音声再生関数は変更なし
 async function playBeep(hz: number, volume: number, length: number) {
 	const audioCtx = new (window.AudioContext)();
 	await audioCtx.resume();
